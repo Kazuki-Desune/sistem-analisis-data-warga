@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SiData Warga — Analisis Laporan &amp; Data Kependudukan</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">SW</div>
+        <div>
+          <h1>SiData Warga</h1>
+          <p class="subtitle">Sistem Analisis Laporan &amp; Basis Data Kependudukan (SQLite)</p>
+        </div>
+      </div>
+
+      <nav class="tabs" aria-label="Navigasi Utama">
+        <button class="tab-btn active" data-tab="analisis">Analisis &amp; Ringkasan</button>
+        <button class="tab-btn" data-tab="warga">Data Warga</button>
+        <button class="tab-btn" data-tab="laporan">Laporan Warga</button>
+      </nav>
+
+      <div class="topbar-actions no-print">
+        <button id="btnPrint" class="btn btn-secondary" title="Cetak Ringkasan Laporan">Cetak</button>
+        <button id="btnRefresh" class="btn btn-primary">Muat Ulang</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- TAB 1: ANALISIS -->
+    <section id="tab-analisis" class="tab-panel active">
+      <div class="panel-header">
+        <div>
+          <h2>Dashboard Analisis Data &amp; Laporan Warga</h2>
+          <p class="muted">Statistik demografi penduduk, kondisi ekonomi, serta pemantauan laporan warga secara real-time.</p>
+        </div>
+        <div class="filter-bar no-print">
+          <label class="filter-item">
+            <span>RW</span>
+            <select id="filterAnalyticsRW">
+              <option value="">Semua RW</option>
+            </select>
+          </label>
+          <label class="filter-item">
+            <span>RT</span>
+            <select id="filterAnalyticsRT">
+              <option value="">Semua RT</option>
+            </select>
+          </label>
+          <a href="/api/export/warga.csv" class="btn btn-outline">CSV Warga</a>
+          <a href="/api/export/laporan.csv" class="btn btn-outline">CSV Laporan</a>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="kpiGrid">
+        <!-- Diisi oleh JS -->
+      </div>
+
+      <section class="card insight-card">
+        <div class="card-header">
+          <h3>Insight Otomatis Berbasis Data</h3>
+          <span class="badge badge-info">Auto-Analisis</span>
+        </div>
+        <ul id="insightList" class="insight-list"></ul>
+      </section>
+
+      <div class="charts-grid">
+        <article class="card">
+          <div class="card-header">
+            <h3>Tren Laporan Bulanan</h3>
+            <span class="muted-sm">Total Masuk vs Selesai</span>
+          </div>
+          <div id="chartTrenBulanan" class="chart-box"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h3>Kategori Laporan Warga</h3>
+            <span class="muted-sm">Proporsi Aduan &amp; Layanan</span>
+          </div>
+          <div id="chartKategoriLaporan" class="chart-box"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h3>Sebaran Warga &amp; Laporan per Wilayah</h3>
+            <span class="muted-sm">Perbandingan antar RT/RW</span>
+          </div>
+          <div id="chartWilayah" class="chart-box"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h3>Distribusi Kelompok Usia</h3>
+            <span class="muted-sm">Warga Aktif</span>
+          </div>
+          <div id="chartUsia" class="chart-box"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h3>Status Ekonomi &amp; Pendidikan</h3>
+            <span class="muted-sm">Profil Sosial Penduduk</span>
+          </div>
+          <div id="chartSosial" class="chart-box"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-header">
+            <h3>Pekerjaan Dominan &amp; Status Laporan</h3>
+            <span class="muted-sm">Ringkasan Aktivitas</span>
+          </div>
+          <div id="chartPekerjaanStatus" class="chart-box"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- TAB 2: DATA WARGA -->
+    <section id="tab-warga" class="tab-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Manajemen Data Warga</h2>
+          <p class="muted">Kelola data kependudukan yang tersimpan di database SQLite.</p>
+        </div>
+        <div class="filter-bar no-print">
+          <button id="btnAddWarga" class="btn btn-primary">+ Tambah Warga</button>
+          <a href="/api/export/warga.csv" class="btn btn-outline">Export CSV</a>
+        </div>
+      </div>
+
+      <div class="card toolbar-card no-print">
+        <div class="toolbar-grid">
+          <input type="search" id="searchWarga" placeholder="Cari nama, NIK, alamat, atau pekerjaan..." />
+          <select id="filterWargaRT">
+            <option value="">Semua RT</option>
+          </select>
+          <select id="filterWargaEkonomi">
+            <option value="">Semua Status Ekonomi</option>
+            <option value="Mampu">Mampu</option>
+            <option value="Menengah">Menengah</option>
+            <option value="Pra-Sejahtera">Pra-Sejahtera</option>
+          </select>
+          <select id="filterWargaStatus">
+            <option value="">Semua Status Kependudukan</option>
+            <option value="Aktif">Aktif</option>
+            <option value="Pindah">Pindah</option>
+            <option value="Meninggal">Meninggal</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card table-card">
+        <div class="table-meta">
+          <span id="wargaCountText">Memuat data...</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>NIK</th>
+                <th>Nama Lengkap</th>
+                <th>JK / Usia</th>
+                <th>RT/RW &amp; Alamat</th>
+                <th>Pendidikan &amp; Pekerjaan</th>
+                <th>Penghasilan</th>
+                <th>Ekonomi</th>
+                <th>Status</th>
+                <th class="no-print">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="wargaTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: LAPORAN WARGA -->
+    <section id="tab-laporan" class="tab-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Daftar Laporan &amp; Pengajuan Warga</h2>
+          <p class="muted">Pantau, tindak lanjuti, dan analisis laporan warga per kategori dan prioritas.</p>
+        </div>
+        <div class="filter-bar no-print">
+          <button id="btnAddLaporan" class="btn btn-primary">+ Buat Laporan</button>
+          <a href="/api/export/laporan.csv" class="btn btn-outline">Export CSV</a>
+        </div>
+      </div>
+
+      <div class="card toolbar-card no-print">
+        <div class="toolbar-grid">
+          <input type="search" id="searchLaporan" placeholder="Cari kode, judul, deskripsi, atau pelapor..." />
+          <select id="filterLaporanKategori">
+            <option value="">Semua Kategori</option>
+            <option value="Infrastruktur">Infrastruktur</option>
+            <option value="Kebersihan">Kebersihan</option>
+            <option value="Keamanan">Keamanan</option>
+            <option value="Bantuan Sosial">Bantuan Sosial</option>
+            <option value="Administrasi">Administrasi</option>
+            <option value="Kesehatan">Kesehatan</option>
+          </select>
+          <select id="filterLaporanStatus">
+            <option value="">Semua Status</option>
+            <option value="Baru">Baru</option>
+            <option value="Diproses">Diproses</option>
+            <option value="Selesai">Selesai</option>
+            <option value="Ditolak">Ditolak</option>
+          </select>
+          <select id="filterLaporanPrioritas">
+            <option value="">Semua Prioritas</option>
+            <option value="Tinggi">Tinggi</option>
+            <option value="Sedang">Sedang</option>
+            <option value="Rendah">Rendah</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card table-card">
+        <div class="table-meta">
+          <span id="laporanCountText">Memuat laporan...</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Kode &amp; Tanggal</th>
+                <th>Judul &amp; Deskripsi</th>
+                <th>Kategori</th>
+                <th>Pelapor &amp; Wilayah</th>
+                <th>Prioritas</th>
+                <th>Status</th>
+                <th class="no-print">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="laporanTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL WARGA -->
+  <div id="modalWarga" class="modal" hidden>
+    <div class="modal-backdrop" data-close="modalWarga"></div>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modalWargaTitle">
+      <div class="modal-header">
+        <h3 id="modalWargaTitle">Tambah Data Warga</h3>
+        <button class="icon-close" data-close="modalWarga" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="formWarga" class="modal-body">
+        <input type="hidden" id="wargaId" />
+        <div class="form-grid">
+          <label>
+            NIK (16 digit) *
+            <input type="text" id="wargaNik" maxlength="16" pattern="[0-9]{16}" required placeholder="320101..." />
+          </label>
+          <label>
+            Nama Lengkap *
+            <input type="text" id="wargaNama" required placeholder="Contoh: Budi Santoso" />
+          </label>
+          <label>
+            Jenis Kelamin *
+            <select id="wargaJK" required>
+              <option value="Laki-laki">Laki-laki</option>
+              <option value="Perempuan">Perempuan</option>
+            </select>
+          </label>
+          <label>
+            Tanggal Lahir *
+            <input type="date" id="wargaTglLahir" required />
+          </label>
+          <label>
+            RT *
+            <input type="text" id="wargaRT" maxlength="3" required placeholder="01" />
+          </label>
+          <label>
+            RW *
+            <input type="text" id="wargaRW" maxlength="3" required placeholder="01" />
+          </label>
+          <label class="full-span">
+            Alamat Lengkap *
+            <input type="text" id="wargaAlamat" required placeholder="Jl. Melati No. 12" />
+          </label>
+          <label>
+            Pendidikan *
+            <select id="wargaPendidikan" required>
+              <option value="Belum Sekolah">Belum Sekolah</option>
+              <option value="SD">SD</option>
+              <option value="SMP">SMP</option>
+              <option value="SMA/SMK">SMA/SMK</option>
+              <option value="D3">D3</option>
+              <option value="S1">S1</option>
+              <option value="S2/S3">S2/S3</option>
+            </select>
+          </label>
+          <label>
+            Pekerjaan *
+            <input type="text" id="wargaPekerjaan" required placeholder="Karyawan Swasta / Wiraswasta / Buruh" />
+          </label>
+          <label>
+            Status Perkawinan *
+            <select id="wargaKawin" required>
+              <option value="Belum Kawin">Belum Kawin</option>
+              <option value="Kawin">Kawin</option>
+              <option value="Cerai Hidup">Cerai Hidup</option>
+              <option value="Cerai Mati">Cerai Mati</option>
+            </select>
+          </label>
+          <label>
+            Penghasilan Bulanan (Rp) *
+            <input type="number" id="wargaPenghasilan" min="0" step="50000" required value="0" />
+          </label>
+          <label>
+            Status Ekonomi *
+            <select id="wargaEkonomi" required>
+              <option value="Mampu">Mampu</option>
+              <option value="Menengah">Menengah</option>
+              <option value="Pra-Sejahtera">Pra-Sejahtera</option>
+            </select>
+          </label>
+          <label>
+            Status Kependudukan *
+            <select id="wargaStatus" required>
+              <option value="Aktif">Aktif</option>
+              <option value="Pindah">Pindah</option>
+              <option value="Meninggal">Meninggal</option>
+            </select>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="modalWarga">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Data</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL LAPORAN -->
+  <div id="modalLaporan" class="modal" hidden>
+    <div class="modal-backdrop" data-close="modalLaporan"></div>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modalLaporanTitle">
+      <div class="modal-header">
+        <h3 id="modalLaporanTitle">Buat Laporan Warga</h3>
+        <button class="icon-close" data-close="modalLaporan" aria-label="Tutup">&times;</button>
+      </div>
+      <form id="formLaporan" class="modal-body">
+        <input type="hidden" id="laporanId" />
+        <div class="form-grid">
+          <label class="full-span">
+            Judul Laporan *
+            <input type="text" id="laporanJudul" required placeholder="Contoh: Lampu Jalan Mati di Gang Melati" />
+          </label>
+          <label>
+            Kategori *
+            <select id="laporanKategori" required>
+              <option value="Infrastruktur">Infrastruktur</option>
+              <option value="Kebersihan">Kebersihan</option>
+              <option value="Keamanan">Keamanan</option>
+              <option value="Bantuan Sosial">Bantuan Sosial</option>
+              <option value="Administrasi">Administrasi</option>
+              <option value="Kesehatan">Kesehatan</option>
+            </select>
+          </label>
+          <label>
+            Prioritas *
+            <select id="laporanPrioritas" required>
+              <option value="Tinggi">Tinggi</option>
+              <option value="Sedang" selected>Sedang</option>
+              <option value="Rendah">Rendah</option>
+            </select>
+          </label>
+          <label>
+            Pelapor (Warga Terdaftar)
+            <select id="laporanWargaId">
+              <option value="">-- Anonim / Umum --</option>
+            </select>
+          </label>
+          <label>
+            Status *
+            <select id="laporanStatus" required>
+              <option value="Baru">Baru</option>
+              <option value="Diproses">Diproses</option>
+              <option value="Selesai">Selesai</option>
+              <option value="Ditolak">Ditolak</option>
+            </select>
+          </label>
+          <label>
+            RT *
+            <input type="text" id="laporanRT" maxlength="3" required placeholder="01" />
+          </label>
+          <label>
+            RW *
+            <input type="text" id="laporanRW" maxlength="3" required placeholder="01" />
+          </label>
+          <label>
+            Tanggal Laporan *
+            <input type="date" id="laporanTanggal" required />
+          </label>
+          <label class="full-span">
+            Deskripsi Detail *
+            <textarea id="laporanDeskripsi" rows="3" required placeholder="Jelaskan kronologi atau detail laporan..."></textarea>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="modalLaporan">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Laporan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
